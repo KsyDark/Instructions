@@ -1,0 +1,64 @@
+Установка прокси для TG с Fake TLC на Debian 12
+
+1. Создаём директорию для контейнера
+cd /opt
+mkdir mtg2
+cd mtg2
+
+2. Создаём секретный ключ для прокси
+docker run --rm nineseconds/mtg:2 generate-secret --hex dl.google.com
+
+Копируем полученное значение, пример: ee0000000000000000000000000000000000000000000000000000000000
+
+3. Создаём файл конфигурации для контейнера
+nano docker-compose.yml
+
+Вставляем конфигурацию ниже:
+
+version: '3.7'
+
+services:
+  mtg:
+    image: nineseconds/mtg:2
+    container_name: mtproxy-mtg
+    restart: unless-stopped
+    ports:
+      - "443:443"
+    command: simple-run 0.0.0.0:443 ee0000000000000000000000000000000000000000000000000000000000 (Слева ваш секретный ключ)
+
+4. Запускаем контейнер (если команда выдала "docker compose up -d: команда не найдена", то перейдите к пункту 7):
+docker compose up -d
+
+5. Проверяем отсутствие ошибок (пустой вывод тоже хорошо):
+docker compose logs -f
+
+6. Собираем ссылку:
+tg://proxy?server=IP_СЕРВЕРА&port=443&secret=ВАШ_СЕКРЕТНЫЙ_КЛЮЧ
+
+7. Установка Docker Compose
+
+7.1 Добавляем зависимости:
+sudo apt update
+sudo apt install -y ca-certificates curl gnupg
+
+7.2 Добавляем официальный GPG-ключ Docker:
+sudo install -m 0755 -d /etc/apt/keyrings
+curl -fsSL https://download.docker.com/linux/debian/gpg | sudo gpg --dearmor -o /etc/apt/keyrings/docker.gpg
+sudo chmod a+r /etc/apt/keyrings/docker.gpg
+
+7.3 Добавляем репозиторий Docker (для Debian 12)
+echo \
+  "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg] \
+  https://download.docker.com/linux/debian \
+  $(. /etc/os-release && echo "$VERSION_CODENAME") stable" \
+  | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+
+7.4 Обновляем пакеты и ставим Docker
+sudo apt update
+sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+
+7.5 Docker установлен, проверяем версию
+docker compose version
+
+Получаем версию (пример) - Docker Compose version v2.28.1
+Ошибок нет, docker установлен.
